@@ -1,0 +1,5 @@
+flask>=3.0,<4
+numpy>=1.26,<3
+pypdf>=5,<7
+segno>=1.6,<2
+gunicorn>=22

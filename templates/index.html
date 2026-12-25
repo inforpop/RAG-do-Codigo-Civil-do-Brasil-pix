@@ -1,0 +1,157 @@
+{% macro barras(itens, maximo, sufixo='') %}
+<ul class="barras">
+  {% for b in itens %}
+  <li title="{{ b.nome }}: {{ b.valor }}{{ sufixo }}">
+    <span class="b-nome">{{ b.nome }}</span>
+    <span class="b-trilho"><span class="b-marca" style="width: {{ (b.valor / maximo * 100) | round(1) }}%"></span><span class="b-valor">{{ b.valor }}{{ sufixo }}</span></span>
+  </li>
+  {% endfor %}
+</ul>
+{% endmacro %}
+
+{% macro aba(modo, nome) %}
+{% set av = painel.avaliacao[modo] %}
+<section class="painel modo-{{ modo }}" id="aba-{{ modo }}" role="tabpanel" aria-labelledby="botao-{{ modo }}" data-modo="{{ modo }}" {% if modo == 'quantica' %}hidden{% endif %}>
+  <p class="sobre-modo">
+    {% if modo == 'classica' %}Busca por palavras (BM25) combinada com semelhança de vetores (TF-IDF e cosseno).
+    {% else %}Busca pelo teste SWAP em 15 qubits, com amplificação de Grover. Os circuitos são simulados neste computador, sem hardware quântico.{% endif %}
+  </p>
+
+  <div class="bloco">
+    <h2><span aria-hidden="true">📖</span> Consultar o Código Civil</h2>
+    <form class="f-consulta">
+      <label for="pergunta-{{ modo }}">Conte a situação ou informe o número do artigo</label>
+      <div class="linha">
+        <input id="pergunta-{{ modo }}" name="pergunta" maxlength="500" autocomplete="off" placeholder="Ex.: o cachorro do vizinho me mordeu, quem paga?" required>
+        <button type="submit">Consultar</button>
+      </div>
+      <div class="exemplos">
+        {% for e in ['Comprei um carro com defeito escondido', 'Quem herda sem testamento?', 'Fiz um pix para a pessoa errada', 'art. 1.641'] %}<button type="button" class="exemplo">{{ e }}</button>{% endfor %}
+      </div>
+    </form>
+    <div class="saida saida-consulta" aria-live="polite"></div>
+  </div>
+
+  <div class="bloco">
+    <h2><span aria-hidden="true">📎</span> Anexar um PDF: é constitucional ou não?</h2>
+    <form class="f-pdf">
+      <label class="solta" for="pdf-{{ modo }}">
+        <span class="solta-icone" aria-hidden="true">📄</span>
+        <span class="solta-texto"><strong>Escolha um PDF</strong> ou arraste até aqui</span>
+        <small>Lei, projeto, contrato, estatuto ou testamento, com até 10 MB e 200 páginas</small>
+        <input id="pdf-{{ modo }}" type="file" name="pdf" accept="application/pdf,.pdf">
+      </label>
+      <button type="submit" disabled>Analisar o PDF</button>
+    </form>
+    <p class="nota">O arquivo é lido na memória e não fica gravado. O resultado é uma triagem automática: só o Poder Judiciário declara uma norma inconstitucional.</p>
+    <div class="saida saida-pdf" aria-live="polite"></div>
+  </div>
+
+  <div class="bloco">
+    <h2><span aria-hidden="true">📊</span> Dashboard da computação {{ nome }}</h2>
+    <dl class="numeros">
+      <div><dt>Artigos na base</dt><dd>{{ painel.total }}</dd></div>
+      <div><dt>Decisões do STF ligadas</dt><dd>{{ painel.stf }}</dd></div>
+      <div><dt>Acerto na 1ª resposta</dt><dd>{{ (av.acerto1 * 100) | round | int }}%</dd></div>
+      <div><dt>Acerto entre as 3 primeiras</dt><dd>{{ (av.acerto3 * 100) | round | int }}%</dd></div>
+    </dl>
+    <p class="nota">Acerto medido ao iniciar o servidor, com {{ av.total }} perguntas de teste escritas para este projeto. {{ painel.fonte.descricao }}.</p>
+    <div class="duas">
+      <div>
+        <h3><span aria-hidden="true">📚</span> Artigos por livro do Código</h3>
+        {{ barras(painel.por_livro, painel.por_livro | map(attribute='valor') | max) }}
+      </div>
+      <div>
+        <h3><span aria-hidden="true">🎯</span> Acerto na 1ª resposta</h3>
+        {{ barras([{'nome': 'Clássica', 'valor': (painel.avaliacao.classica.acerto1 * 100) | round | int}, {'nome': 'Quântica', 'valor': (painel.avaliacao.quantica.acerto1 * 100) | round | int}], 100, '%') }}
+        {% if modo == 'quantica' %}
+        <h3><span aria-hidden="true">⚛️</span> Etapas do circuito</h3>
+        <ol class="etapas">
+          <li><strong>Preparar</strong> a pergunta e o artigo em 7 qubits cada.</li>
+          <li><strong>Comparar</strong> com o teste SWAP, usando 1 qubit auxiliar e 4.096 medições.</li>
+          <li><strong>Marcar</strong> os artigos mais parecidos (oráculo).</li>
+          <li><strong>Amplificar</strong> a chance de medi-los (Grover).</li>
+        </ol>
+        {% else %}
+        <h3><span aria-hidden="true">🧮</span> Etapas da busca</h3>
+        <ol class="etapas">
+          <li><strong>Reduzir</strong> as palavras da pergunta ao radical.</li>
+          <li><strong>Traduzir</strong> termos do dia a dia para os da lei.</li>
+          <li><strong>Pontuar</strong> cada artigo (60% BM25, 40% cosseno).</li>
+          <li><strong>Responder</strong> citando o artigo e a decisão do STF.</li>
+        </ol>
+        {% endif %}
+      </div>
+    </div>
+    <h3><span aria-hidden="true">⚖️</span> Artigos já examinados pelo STF</h3>
+    <div class="rolagem"><table>
+      <thead><tr><th>Artigo</th><th>Situação</th><th>Entendimento</th><th>Processo</th></tr></thead>
+      <tbody>{% for d in painel.decisoes %}<tr>
+        <td class="junto">{{ d.rotulos | join(' e ') }}</td>
+        <td class="junto">{% if d.situacao == 'inconstitucional' %}⛔ Inconstitucional{% else %}🔎 Interpretado{% endif %}</td>
+        <td>{{ d.resumo }}</td><td>{{ d.processo }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </div>
+</section>
+{% endmacro %}
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RAG do Código Civil do Brasil</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚖️</text></svg>">
+<link rel="stylesheet" href="{{ url_for('static', filename='estilo.css') }}">
+</head>
+<body>
+<header id="cabecalho">
+  <div class="centro topo">
+    <div>
+      <h1><span aria-hidden="true">⚖️</span> RAG do Código Civil do Brasil</h1>
+      <p>Pergunte sobre a Lei 10.406/2002 em linguagem comum e anexe um PDF para saber se há indícios de inconstitucionalidade.</p>
+    </div>
+    <section class="pix" aria-labelledby="pix-titulo">
+      <h2 id="pix-titulo"><span aria-hidden="true">💚</span> Contribuição Voluntária</h2>
+      <button type="button" class="pix-qr" id="pix-abrir" aria-haspopup="dialog" title="Ampliar o QR Code">
+        <img src="{{ pix.imagem }}" alt="QR Code do Pix de {{ pix.valor }} para {{ pix.chave }}. Clique para ampliar.">
+      </button>
+      <p><strong>Pix de {{ pix.valor }}</strong><span class="pix-chave">{{ pix.chave }}</span></p>
+    </section>
+    <img class="banner" src="{{ url_for('static', filename='img/diploma-qualidade.png') }}" width="576" height="212" alt="Qualidade, Agilidade e Simplicidade, ao lado do diploma de graduação em Ciência de Dados de Pedro Paulo Ribeiro pela UNINASSAU">
+  </div>
+  <div class="contatos"><div class="centro">
+      <h2><span aria-hidden="true">📞</span> Meus Contatos</h2>
+      <ul>
+        <li><span aria-hidden="true">🌐</span> <a href="https://www.inforpop.com" target="_blank" rel="noopener">www.inforpop.com</a></li>
+        <li><span aria-hidden="true">📱</span> WhatsApp: <a href="https://wa.me/5521999618643" target="_blank" rel="noopener">55 21 99961-8643</a></li>
+        <li><span aria-hidden="true">✉️</span> Email: <a href="mailto:inforpop@hotmail.com">inforpop@hotmail.com</a></li>
+        <li><span aria-hidden="true">🔗</span> LinkedIn: <a href="https://www.linkedin.com/in/pedro-paulo-ribeiro-pcd-1451498/" target="_blank" rel="noopener">Pedro Paulo Ribeiro</a></li>
+      </ul>
+  </div></div>
+</header>
+<dialog id="pix-janela" aria-labelledby="pix-janela-titulo">
+  <h2 id="pix-janela-titulo"><span aria-hidden="true">💚</span> Contribuição Voluntária</h2>
+  <img src="{{ pix.imagem }}" alt="QR Code do Pix de {{ pix.valor }}">
+  <p><strong>{{ pix.valor }}</strong> para {{ pix.nome }}<br>Chave Pix: {{ pix.chave }}</p>
+  <label for="pix-codigo">Pix copia e cola</label>
+  <textarea id="pix-codigo" rows="5" readonly>{{ pix.codigo }}</textarea>
+  <p class="nota">Confira o nome e o valor no aplicativo do seu banco antes de confirmar.</p>
+  <div class="pix-acoes"><button type="button" id="pix-copiar">Copiar código</button><button type="button" id="pix-fechar">Fechar</button></div>
+  <p id="pix-aviso" role="status"></p>
+</dialog>
+<nav class="centro abas" role="tablist" aria-label="Tipo de computação">
+  <button role="tab" id="botao-classica" aria-controls="aba-classica" aria-selected="true" data-aba="classica"><span aria-hidden="true">💻</span> Computação Clássica</button>
+  <button role="tab" id="botao-quantica" aria-controls="aba-quantica" aria-selected="false" tabindex="-1" data-aba="quantica"><span aria-hidden="true">⚛️</span> Computação Quântica</button>
+</nav>
+<main class="centro">
+  {{ aba('classica', 'clássica') }}
+  {{ aba('quantica', 'quântica') }}
+</main>
+<footer>
+  <div class="centro rodape">
+    <p>Conteúdo informativo, que não substitui advogado. Confira sempre a redação vigente no <a href="https://www.planalto.gov.br/ccivil_03/leis/2002/l10406compilada.htm" target="_blank" rel="noopener">site do Planalto</a>.</p>
+  </div>
+</footer>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
